@@ -1,0 +1,6 @@
+{
+  "name": "KURA",
+  "description": "A minimalist multi-niche curated e-commerce storefront featuring objects for home, audio, skincare, carry, and everyday timekeeping.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

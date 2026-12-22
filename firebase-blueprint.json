@@ -1,0 +1,329 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A catalog item displayed on the multi-niche storefront and managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "niche": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-z0-9\\-]+$" },
+        "nicheLabel": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "material": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "price": { "type": "number" },
+        "tag": { "type": "string", "maxLength": 40 },
+        "stockCount": { "type": "number" },
+        "featuredRank": { "type": "number" },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "image": { "type": "string", "maxLength": 600 },
+        "illustrationId": { "type": "string", "maxLength": 40 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 1200 },
+        "variants": { "type": "array" },
+        "specs": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "name",
+        "niche",
+        "nicheLabel",
+        "material",
+        "price",
+        "stockCount",
+        "featuredRank",
+        "description",
+        "variants",
+        "specs",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Dynamic product niche/category taxonomy managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-z0-9\\-]+$" },
+        "label": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "summary": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "sortOrder": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "summary", "sortOrder", "createdAt", "updatedAt"]
+    },
+    "MediaAsset": {
+      "title": "MediaAsset",
+      "description": "Uploaded or curated image asset managed in the WordPress-style Media Library.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "altText": { "type": "string", "maxLength": 200 },
+        "url": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "source": { "type": "string", "enum": ["upload", "url", "studio"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "altText", "url", "source", "createdAt"]
+    },
+    "ContentPost": {
+      "title": "ContentPost",
+      "description": "Storefront editorial page or journal post managed in the admin panel.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "slug": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "^[a-z0-9\\-]+$" },
+        "kind": { "type": "string", "enum": ["page", "post"] },
+        "status": { "type": "string", "enum": ["published", "draft"] },
+        "excerpt": { "type": "string", "maxLength": 300 },
+        "body": { "type": "string", "minLength": 1, "maxLength": 8000 },
+        "authorEmail": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "slug", "kind", "status", "excerpt", "body", "authorEmail", "createdAt", "updatedAt"]
+    },
+    "Coupon": {
+      "title": "Coupon",
+      "description": "Promotional discount code validated during storefront checkout.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "code": { "type": "string", "minLength": 2, "maxLength": 40, "pattern": "^[A-Z0-9_\\-]+$" },
+        "discountType": { "type": "string", "enum": ["percent", "fixed"] },
+        "amount": { "type": "number" },
+        "minOrder": { "type": "number" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "code", "discountType", "amount", "minOrder", "active", "createdAt", "updatedAt"]
+    },
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Registered storefront/admin user profile and role assignment.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "email": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "role": { "type": "string", "enum": ["administrator", "shop_manager", "editor", "customer"] },
+        "status": { "type": "string", "enum": ["active", "invited", "suspended"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "lastLoginAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "email", "displayName", "role", "status", "createdAt", "updatedAt", "lastLoginAt"]
+    },
+    "StoreDesign": {
+      "title": "StoreDesign",
+      "description": "Customizable storefront branding, hero content, typography, and visual theme configuration.",
+      "type": "object",
+      "properties": {
+        "brandName": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "announcementText": { "type": "string", "maxLength": 180 },
+        "showAnnouncement": { "type": "boolean" },
+        "heroKicker": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "heroHeadline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "heroSubtitle": { "type": "string", "minLength": 1, "maxLength": 400 },
+        "heroImageUrl": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "themePreset": { "type": "string", "enum": ["chalk", "linen", "slate"] },
+        "accentColor": { "type": "string", "pattern": "^#[0-9a-fA-F]{6}$" },
+        "headingFont": { "type": "string", "enum": ["editorial", "architectural"] },
+        "gridColumns": { "type": "number" },
+        "cardRadius": { "type": "string", "enum": ["sharp", "subtle", "soft"] },
+        "philosophyHeadline": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "philosophyBody": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "brandName",
+        "announcementText",
+        "showAnnouncement",
+        "heroKicker",
+        "heroHeadline",
+        "heroSubtitle",
+        "heroImageUrl",
+        "themePreset",
+        "accentColor",
+        "headingFont",
+        "gridColumns",
+        "cardRadius",
+        "philosophyHeadline",
+        "philosophyBody",
+        "updatedAt"
+      ]
+    },
+    "GeneralSettings": {
+      "title": "GeneralSettings",
+      "description": "Storefront operational settings including currency, shipping rules, COD support, and maintenance mode.",
+      "type": "object",
+      "properties": {
+        "tagline": { "type": "string", "maxLength": 140 },
+        "supportEmail": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "currencySymbol": { "type": "string", "enum": ["$", "€", "£", "৳"] },
+        "freeShippingThreshold": { "type": "number" },
+        "standardShippingFee": { "type": "number" },
+        "enableCod": { "type": "boolean" },
+        "maintenanceMode": { "type": "boolean" },
+        "maintenanceMessage": { "type": "string", "maxLength": 300 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "tagline",
+        "supportEmail",
+        "currencySymbol",
+        "freeShippingThreshold",
+        "standardShippingFee",
+        "enableCod",
+        "maintenanceMode",
+        "maintenanceMessage",
+        "updatedAt"
+      ]
+    },
+    "OrderRecord": {
+      "title": "OrderRecord",
+      "description": "Customer purchase order with shipping details, payment method, and line-item snapshot.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 40, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "customerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Confirmed — Preparing Shipment",
+            "Shipped",
+            "Delivered",
+            "Cancelled"
+          ]
+        },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "address": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "city": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "postalCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "paymentMethod": { "type": "string", "enum": ["card", "cod"] },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "shipping": { "type": "number" },
+        "total": { "type": "number" },
+        "items": { "type": "array" }
+      },
+      "required": [
+        "id",
+        "customerUid",
+        "createdAt",
+        "updatedAt",
+        "status",
+        "customerName",
+        "email",
+        "address",
+        "city",
+        "postalCode",
+        "paymentMethod",
+        "subtotal",
+        "discount",
+        "shipping",
+        "total",
+        "items"
+      ]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized store administrator document keyed by Firebase Auth UID.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "minLength": 3, "maxLength": 140 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "PluginConfig": {
+      "title": "PluginConfig",
+      "description": "WordPress-style plugin integration record with activation toggle and safe configuration fields.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9\\-]+$" },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "category": { "type": "string", "enum": ["Analytics", "Marketing", "Support", "SEO", "Payments", "Automation", "Custom"] },
+        "version": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "author": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "active": { "type": "boolean" },
+        "installed": { "type": "boolean" },
+        "publicVisible": { "type": "boolean" },
+        "isCustom": { "type": "boolean" },
+        "settings": { "type": "object" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id", "name", "description", "category", "version", "author",
+        "active", "installed", "publicVisible", "isCustom", "settings",
+        "createdAt", "updatedAt"
+      ]
+    },
+    "PluginSecret": {
+      "title": "PluginSecret",
+      "description": "Admin-only private credentials (such as Meta/TikTok Conversion API tokens) isolated from public storefront plugin docs.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 2, "maxLength": 60, "pattern": "^[a-z0-9\\-]+$" },
+        "capiToken": { "type": "string", "maxLength": 600 },
+        "testEventCode": { "type": "string", "maxLength": 80 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "capiToken", "testEventCode", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Publicly readable catalog products, writable by verified admins."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Publicly readable product categories, writable by verified admins."
+    },
+    "/media/{mediaId}": {
+      "schema": { "$ref": "#/entities/MediaAsset" },
+      "description": "Admin-managed media library entries."
+    },
+    "/posts/{postId}": {
+      "schema": { "$ref": "#/entities/ContentPost" },
+      "description": "Storefront editorial pages and journal posts; published items readable publicly, drafts admin-only."
+    },
+    "/coupons/{couponId}": {
+      "schema": { "$ref": "#/entities/Coupon" },
+      "description": "Discount coupons; single-code lookup allowed for checkout validation, full list and writes admin-only."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "User profiles and role assignments; isolated per user or admin."
+    },
+    "/storeSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/StoreDesign" },
+      "description": "Publicly readable storefront design and general settings, writable by verified admins."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/OrderRecord" },
+      "description": "Customer orders isolated by customerUid or accessible to store admins."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Store administrator access registry."
+    },
+    "/plugins/{pluginId}": {
+      "schema": { "$ref": "#/entities/PluginConfig" },
+      "description": "Installed plugins and integrations; public active storefront plugins readable by visitors, private/inactive plugins admin-only."
+    },
+    "/pluginSecrets/{pluginId}": {
+      "schema": { "$ref": "#/entities/PluginSecret" },
+      "description": "Strictly admin-only secret tokens (e.g. Conversion API tokens); never readable by visitors or customers."
+    }
+  }
+}
