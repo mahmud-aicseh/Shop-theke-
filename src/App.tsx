@@ -24,6 +24,7 @@ import {
 } from './data/catalog';
 import {ADMIN_EMAIL, auth} from './lib/firebase';
 import {
+  checkIsRegisteredAdmin,
   fetchCategories,
   fetchGeneralSettings,
   fetchPluginsFromCloud,
@@ -101,8 +102,34 @@ export default function App() {
   const [isOrdersOpen, setIsOrdersOpen] = useState(false);
   const [heroImageFailed, setHeroImageFailed] = useState(false);
 
-  const isAdmin =
+  const [isRegisteredAdmin, setIsRegisteredAdmin] = useState(false);
+  const [adminCheckDone, setAdminCheckDone] = useState(false);
+
+  const isPrimaryAdmin =
     Boolean(user?.emailVerified) && user?.email === ADMIN_EMAIL;
+
+  useEffect(() => {
+    if (!authReady) return;
+    if (!user || !user.emailVerified || isPrimaryAdmin) {
+      setIsRegisteredAdmin(false);
+      setAdminCheckDone(true);
+      return;
+    }
+    let active = true;
+    setAdminCheckDone(false);
+    checkIsRegisteredAdmin(user.uid)
+      .then((ok) => {
+        if (active) setIsRegisteredAdmin(ok);
+      })
+      .finally(() => {
+        if (active) setAdminCheckDone(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, user, isPrimaryAdmin]);
+
+  const isAdmin = isPrimaryAdmin || isRegisteredAdmin;
 
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, (currentUser) => {
@@ -166,11 +193,11 @@ export default function App() {
   }, [refreshCatalog, refreshCategories]);
 
   useEffect(() => {
-    if (authReady) {
+    if (authReady && adminCheckDone) {
       refreshPosts();
       refreshPlugins();
     }
-  }, [authReady, refreshPosts, refreshPlugins]);
+  }, [authReady, adminCheckDone, refreshPosts, refreshPlugins]);
 
   useEffect(() => {
     setHeroImageFailed(false);

@@ -23,6 +23,7 @@ import {
 import {DEFAULT_STORE_DESIGN} from '../data/catalog';
 import {ADMIN_EMAIL, auth} from '../lib/firebase';
 import {
+  checkIsRegisteredAdmin,
   deleteProductFromCloud,
   fetchCoupons,
   fetchOrdersFromCloud,
@@ -193,8 +194,33 @@ export function AdminDashboard({
   const [orderStatusFilter, setOrderStatusFilter] = useState<string>('all');
   const [coupons, setCoupons] = useState<Coupon[]>([]);
 
-  const isAdmin =
+  const [isRegisteredAdmin, setIsRegisteredAdmin] = useState(false);
+  const [checkingAdmin, setCheckingAdmin] = useState(false);
+
+  const isPrimaryAdmin =
     Boolean(user?.emailVerified) && user?.email === ADMIN_EMAIL;
+
+  useEffect(() => {
+    if (!authReady || !user || !user.emailVerified || isPrimaryAdmin) {
+      setIsRegisteredAdmin(false);
+      setCheckingAdmin(false);
+      return;
+    }
+    let active = true;
+    setCheckingAdmin(true);
+    checkIsRegisteredAdmin(user.uid)
+      .then((ok) => {
+        if (active) setIsRegisteredAdmin(ok);
+      })
+      .finally(() => {
+        if (active) setCheckingAdmin(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, user, isPrimaryAdmin]);
+
+  const isAdmin = isPrimaryAdmin || isRegisteredAdmin;
 
   useEffect(() => {
     setDraftDesign(design);
@@ -481,7 +507,7 @@ export function AdminDashboard({
   const currentTabLabel =
     allTabItems.find((t) => t.id === activeTab)?.label ?? 'Dashboard';
 
-  if (!authReady) {
+  if (!authReady || checkingAdmin) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#F0F0EC] px-6 text-sm text-[#575753]">
         Connecting to admin session...
@@ -499,8 +525,7 @@ export function AdminDashboard({
   }
 
   if (!isAdmin) {
-    const needsVerification =
-      user.email === ADMIN_EMAIL && !user.emailVerified;
+    const needsVerification = !user.emailVerified;
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#F0F0EC] px-4 py-12 text-[#141413]">
         <div className="w-full max-w-md border border-[#E5E5E2] bg-white p-8">

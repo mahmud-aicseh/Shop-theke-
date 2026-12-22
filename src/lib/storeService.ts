@@ -729,6 +729,37 @@ export async function deleteUserAccount(uid: string): Promise<void> {
   }
 }
 
+export async function syncAdminRegistry(
+  uid: string,
+  email: string,
+  shouldBeAdmin: boolean,
+): Promise<void> {
+  if (uid.startsWith('invited-')) return;
+  const path = `admins/${uid}`;
+  try {
+    const ref = doc(db, 'admins', uid);
+    if (shouldBeAdmin) {
+      await setDoc(ref, {
+        email: email.trim().toLowerCase(),
+        createdAt: serverTimestamp(),
+      });
+    } else {
+      await deleteDoc(ref);
+    }
+  } catch {
+    // Keep non-fatal if already absent or restricted
+  }
+}
+
+export async function checkIsRegisteredAdmin(uid: string): Promise<boolean> {
+  try {
+    const snap = await getDoc(doc(db, 'admins', uid));
+    return snap.exists();
+  } catch {
+    return false;
+  }
+}
+
 // ---------------- DESIGN & GENERAL SETTINGS ----------------
 
 export async function fetchStoreDesign(): Promise<StoreDesign> {

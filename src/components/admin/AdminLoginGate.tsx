@@ -9,8 +9,11 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import {ArrowLeft, Eye, EyeOff, Lock} from 'lucide-react';
+import {ArrowLeft, ExternalLink, Eye, EyeOff, Lock} from 'lucide-react';
+import firebaseConfig from '../../../firebase-applet-config.json';
 import {auth, googleProvider} from '../../lib/firebase';
+
+const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
 
 interface AdminLoginGateProps {
   brandName: string;
@@ -55,11 +58,13 @@ export function AdminLoginGate({
   const [rememberMe, setRememberMe] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [providerDisabled, setProviderDisabled] = useState(false);
   const [notice, setNotice] = useState('');
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setProviderDisabled(false);
     setNotice('');
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -91,6 +96,13 @@ export function AdminLoginGate({
         setNotice('Password reset link sent to your email address.');
       }
     } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as {code: unknown}).code)
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        setProviderDisabled(true);
+      }
       setError(friendlyAuthError(err));
     } finally {
       setBusy(false);
@@ -99,6 +111,7 @@ export function AdminLoginGate({
 
   const handleGoogleSignIn = async () => {
     setError('');
+    setProviderDisabled(false);
     setNotice('');
     setBusy(true);
     try {
@@ -132,8 +145,19 @@ export function AdminLoginGate({
           className="border border-[#E5E5E2] bg-white p-7"
         >
           {error && (
-            <div className="mb-4 border-l-2 border-red-700 bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-800">
-              {error}
+            <div className="mb-4 space-y-2 border-l-2 border-red-700 bg-red-50 px-3 py-2.5 text-xs leading-relaxed text-red-800">
+              <p>{error}</p>
+              {providerDisabled && (
+                <a
+                  href={FIREBASE_AUTH_PROVIDERS_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 font-medium text-[#141413] underline underline-offset-4"
+                >
+                  Open Firebase Sign-in Method Settings
+                  <ExternalLink className="h-3 w-3" />
+                </a>
+              )}
             </div>
           )}
 

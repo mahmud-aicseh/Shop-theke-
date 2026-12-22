@@ -1,5 +1,11 @@
-import {initializeApp} from 'firebase/app';
-import {getAuth, GoogleAuthProvider} from 'firebase/auth';
+import {deleteApp, initializeApp} from 'firebase/app';
+import {
+  createUserWithEmailAndPassword,
+  getAuth,
+  GoogleAuthProvider,
+  sendEmailVerification,
+  signOut as firebaseSignOut,
+} from 'firebase/auth';
 import {doc, getDocFromServer, getFirestore} from 'firebase/firestore';
 import firebaseConfig from '../../firebase-applet-config.json';
 
@@ -9,6 +15,34 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
 export const ADMIN_EMAIL = 'mahmud.encode@gmail.com';
+
+export async function createUserAccountWithoutLogout(
+  email: string,
+  password: string,
+): Promise<{uid: string; verificationSent: boolean}> {
+  const secondaryName = `user-creator-${Date.now()}`;
+  const secondaryApp = initializeApp(firebaseConfig, secondaryName);
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const cred = await createUserWithEmailAndPassword(
+      secondaryAuth,
+      email.trim().toLowerCase(),
+      password,
+    );
+    let verificationSent = false;
+    try {
+      await sendEmailVerification(cred.user);
+      verificationSent = true;
+    } catch {
+      // Non-fatal if email quota/config limits sending verification
+    }
+    const uid = cred.user.uid;
+    await firebaseSignOut(secondaryAuth);
+    return {uid, verificationSent};
+  } finally {
+    await deleteApp(secondaryApp);
+  }
+}
 
 export enum OperationType {
   CREATE = 'create',

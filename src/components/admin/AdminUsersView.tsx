@@ -1,11 +1,25 @@
 import {useEffect, useState} from 'react';
-import {Plus, Search, Trash2, X} from 'lucide-react';
+import {
+  ExternalLink,
+  Eye,
+  EyeOff,
+  KeyRound,
+  Plus,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import firebaseConfig from '../../../firebase-applet-config.json';
+import {createUserAccountWithoutLogout} from '../../lib/firebase';
 import {
   deleteUserAccount,
   fetchUsersDirectory,
   saveUserAccount,
+  syncAdminRegistry,
 } from '../../lib/storeService';
 import {UserAccount, UserRole, UserStatus} from '../../types';
+
+const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
 
 interface AdminUsersViewProps {
   currentAdminUid: string;
@@ -28,10 +42,14 @@ export function AdminUsersView({
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState<'all' | UserRole>('all');
 
-  const [inviteOpen, setInviteOpen] = useState(false);
+  const [showAddForm, setShowAddForm] = useState(true);
   const [email, setEmail] = useState('');
   const [displayName, setDisplayName] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [role, setRole] = useState<UserRole>('shop_manager');
+  const [formError, setFormError] = useState('');
+  const [needsProviderEnable, setNeedsProviderEnable] = useState(false);
   const [saving, setSaving] = useState(false);
 
   const loadUsers = async () => {
@@ -48,28 +66,124 @@ export function AdminUsersView({
     loadUsers();
   }, []);
 
-  const handleInviteSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!email.trim() || !displayName.trim()) return;
+  const handleGeneratePassword = () => {
+    const chars =
+      'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%&*';
+    const values = new Uint32Array(14);
+    window.crypto.getRandomValues(values);
+    const next = Array.from(values, (v) => chars[v % chars.length]).join('');
+    setPassword(next);
+    setShowPassword(true);
+  };
+
+  const saveDirectoryUser = async (
+    uid: string,
+    cleanEmail: string,
+    cleanName: string,
+    status: UserStatus,
+    noticeMsg: string,
+  ) => {
+    await saveUserAccount(
+      {
+        id: uid,
+        email: cleanEmail,
+        displayName: cleanName,
+        role,
+        status,
+      },
+      true,
+    );
+
+    if (role === 'administrator' && !uid.startsWith('invited-')) {
+      await syncAdminRegistry(uid, cleanEmail, true);
+    }
+
+    setEmail('');
+    setDisplayName('');
+    setPassword('');
+    setShowPassword(false);
+    setRole('shop_manager');
+    setFormError('');
+    setNeedsProviderEnable(false);
+    await loadUsers();
+    onNotify(noticeMsg);
+  };
+
+  const handleSaveInviteOnly = async () => {
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = displayName.trim();
+    if (!cleanEmail || !cleanName) return;
     setSaving(true);
     try {
-      const id = `invited-${Date.now().toString(36)}`;
-      await saveUserAccount(
-        {
-          id,
-          email: email.trim().toLowerCase(),
-          displayName: displayName.trim(),
-          role,
-          status: 'invited',
-        },
-        true,
+      await saveDirectoryUser(
+        `invited-${Date.now().toString(36)}`,
+        cleanEmail,
+        cleanName,
+        'invited',
+        `Added "${cleanName}" to directory. Enable Email/Password in Firebase Console to create password logins.`,
       );
-      setEmail('');
-      setDisplayName('');
-      setRole('shop_manager');
-      setInviteOpen(false);
-      await loadUsers();
-      onNotify('User added to directory.');
+    } catch (err) {
+      setFormError(
+        err instanceof Error ? err.message : 'Could not save user invite.',
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCreateUser = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setFormError('');
+    setNeedsProviderEnable(false);
+    const cleanEmail = email.trim().toLowerCase();
+    const cleanName = displayName.trim();
+    if (!cleanEmail || !cleanName) return;
+
+    if (password && password.length < 6) {
+      setFormError('Password must be at least 6 characters long.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      let uid = `invited-${Date.now().toString(36)}`;
+      let status: UserStatus = 'invited';
+      let noticeMsg = 'User invited to directory.';
+
+      if (password.trim()) {
+        const result = await createUserAccountWithoutLogout(
+          cleanEmail,
+          password,
+        );
+        uid = result.uid;
+        status = 'active';
+        noticeMsg = result.verificationSent
+          ? `User "${cleanName}" created with login credentials. Verification email sent.`
+          : `User "${cleanName}" created with login credentials.`;
+      }
+
+      await saveDirectoryUser(uid, cleanEmail, cleanName, status, noticeMsg);
+    } catch (err) {
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as {code: unknown}).code)
+          : '';
+      if (code === 'auth/operation-not-allowed') {
+        setNeedsProviderEnable(true);
+        setFormError(
+          'Email/Password sign-in is currently turned off in your Firebase project. Enable it once in Firebase Console, then click Create User again.',
+        );
+      } else if (code === 'auth/email-already-in-use') {
+        setFormError('An account with this email/Gmail already exists.');
+      } else if (code === 'auth/invalid-email') {
+        setFormError('Please enter a valid email or Gmail address.');
+      } else if (code === 'auth/weak-password') {
+        setFormError('Password is too weak. Use at least 6 characters.');
+      } else {
+        setFormError(
+          err instanceof Error ? err.message : 'Could not create user account.',
+        );
+      }
     } finally {
       setSaving(false);
     }
@@ -77,6 +191,9 @@ export function AdminUsersView({
 
   const handleRoleChange = async (user: UserAccount, nextRole: UserRole) => {
     await saveUserAccount({...user, role: nextRole}, false);
+    if (!user.id.startsWith('invited-')) {
+      await syncAdminRegistry(user.id, user.email, nextRole === 'administrator');
+    }
     setUsers((prev) =>
       prev.map((u) => (u.id === user.id ? {...u, role: nextRole} : u)),
     );
@@ -97,6 +214,9 @@ export function AdminUsersView({
   const handleDeleteUser = async (user: UserAccount) => {
     if (user.id === currentAdminUid) return;
     await deleteUserAccount(user.id);
+    if (user.role === 'administrator' && !user.id.startsWith('invited-')) {
+      await syncAdminRegistry(user.id, user.email, false);
+    }
     setUsers((prev) => prev.filter((u) => u.id !== user.id));
     onNotify(`Removed ${user.displayName}.`);
   };
@@ -126,13 +246,180 @@ export function AdminUsersView({
 
         <button
           type="button"
-          onClick={() => setInviteOpen(true)}
+          onClick={() => setShowAddForm((prev) => !prev)}
           className="inline-flex min-h-[42px] cursor-pointer items-center gap-2 bg-[#141413] px-5 py-2 text-xs font-medium text-white hover:bg-[#2C4A3E]"
         >
-          <Plus className="h-4 w-4" />
-          Add New User
+          {showAddForm ? (
+            <>
+              <X className="h-4 w-4" />
+              Hide Form
+            </>
+          ) : (
+            <>
+              <Plus className="h-4 w-4" />
+              Add New User
+            </>
+          )}
         </button>
       </div>
+
+      {showAddForm && (
+        <form
+          onSubmit={handleCreateUser}
+          className="space-y-4 border border-[#E5E5E2] bg-white p-6"
+        >
+          <div>
+            <h2 className="text-sm font-semibold text-[#141413]">
+              Add New User
+            </h2>
+            <p className="mt-0.5 text-xs text-[#575753]">
+              Create a user with username, Gmail / email, and password (like
+              WordPress), or leave password blank to invite only.
+            </p>
+          </div>
+
+          {formError && (
+            <div className="space-y-3 border-l-2 border-red-700 bg-red-50 px-4 py-3 text-xs text-red-800">
+              <p className="leading-relaxed">{formError}</p>
+              {needsProviderEnable && (
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <a
+                    href={FIREBASE_AUTH_PROVIDERS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex min-h-[34px] items-center gap-1.5 bg-[#141413] px-3.5 text-xs font-medium text-white hover:bg-[#2C4A3E]"
+                  >
+                    <span>Enable Email/Password in Firebase</span>
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                  <button
+                    type="button"
+                    disabled={saving}
+                    onClick={handleSaveInviteOnly}
+                    className="min-h-[34px] cursor-pointer border border-[#141413] bg-white px-3.5 text-xs font-medium text-[#141413] hover:bg-[#141413] hover:text-white disabled:opacity-60"
+                  >
+                    Save User Without Password Instead
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div>
+              <label
+                htmlFor="new-user-name"
+                className="block text-xs font-medium text-[#141413]"
+              >
+                Username / Display Name
+              </label>
+              <input
+                id="new-user-name"
+                type="text"
+                required
+                value={displayName}
+                onChange={(e) => setDisplayName(e.target.value)}
+                placeholder="e.g. rahim_store"
+                className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-[#FAFAFA] px-3 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-user-email"
+                className="block text-xs font-medium text-[#141413]"
+              >
+                Gmail / Email Address
+              </label>
+              <input
+                id="new-user-email"
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="user@gmail.com"
+                className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-[#FAFAFA] px-3 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="flex items-center justify-between">
+                <label
+                  htmlFor="new-user-password"
+                  className="block text-xs font-medium text-[#141413]"
+                >
+                  Password
+                </label>
+                <button
+                  type="button"
+                  onClick={handleGeneratePassword}
+                  className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[#2C4A3E] hover:underline"
+                >
+                  <KeyRound className="h-3 w-3" />
+                  Generate
+                </button>
+              </div>
+              <div className="relative mt-1">
+                <input
+                  id="new-user-password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Min 6 characters"
+                  className="min-h-[40px] w-full border border-[#E5E5E2] bg-[#FAFAFA] pr-9 pl-3 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  className="absolute top-1/2 right-2.5 -translate-y-1/2 cursor-pointer text-[#575753] hover:text-[#141413]"
+                >
+                  {showPassword ? (
+                    <EyeOff className="h-4 w-4" />
+                  ) : (
+                    <Eye className="h-4 w-4" />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="new-user-role"
+                className="block text-xs font-medium text-[#141413]"
+              >
+                Role
+              </label>
+              <select
+                id="new-user-role"
+                value={role}
+                onChange={(e) => setRole(e.target.value as UserRole)}
+                className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-[#FAFAFA] px-3 text-sm text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+              >
+                <option value="shop_manager">Shop Manager</option>
+                <option value="editor">Editor</option>
+                <option value="administrator">Administrator</option>
+                <option value="customer">Customer</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#F0F0EC] pt-4">
+            <p className="text-[11px] text-[#787872]">
+              Passwords are handled directly by Firebase Authentication and are
+              never stored in the database.
+            </p>
+            <button
+              type="submit"
+              disabled={saving}
+              className="min-h-[40px] cursor-pointer bg-[#141413] px-5 text-xs font-medium text-white hover:bg-[#2C4A3E] disabled:opacity-60"
+            >
+              {saving ? 'Creating User...' : 'Create User'}
+            </button>
+          </div>
+        </form>
+      )}
 
       <div className="flex flex-wrap items-center justify-between gap-3 border border-[#E5E5E2] bg-white p-4">
         <div className="relative min-w-[220px] flex-1 sm:max-w-xs">
@@ -277,92 +564,6 @@ export function AdminUsersView({
           </tbody>
         </table>
       </div>
-
-      {inviteOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/45 p-4"
-          role="dialog"
-          aria-modal="true"
-          onClick={() => setInviteOpen(false)}
-        >
-          <div
-            className="w-full max-w-md border border-[#E5E5E2] bg-[#FAFAFA]"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between border-b border-[#E5E5E2] bg-white px-6 py-4">
-              <h2 className="text-base font-semibold text-[#141413]">
-                Add New User
-              </h2>
-              <button
-                type="button"
-                onClick={() => setInviteOpen(false)}
-                className="flex h-8 w-8 cursor-pointer items-center justify-center border border-[#E5E5E2]"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <form onSubmit={handleInviteSubmit} className="space-y-4 p-6">
-              <div>
-                <label className="block text-xs font-medium text-[#141413]">
-                  Display Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={displayName}
-                  onChange={(e) => setDisplayName(e.target.value)}
-                  placeholder="Elena Rostova"
-                  className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-white px-3 text-sm text-[#141413]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#141413]">
-                  Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  placeholder="elena@studio.com"
-                  className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-white px-3 text-sm text-[#141413]"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-medium text-[#141413]">
-                  Role
-                </label>
-                <select
-                  value={role}
-                  onChange={(e) => setRole(e.target.value as UserRole)}
-                  className="mt-1 min-h-[40px] w-full border border-[#E5E5E2] bg-white px-3 text-sm text-[#141413]"
-                >
-                  <option value="shop_manager">Shop Manager</option>
-                  <option value="editor">Editor</option>
-                  <option value="administrator">Administrator</option>
-                  <option value="customer">Customer</option>
-                </select>
-              </div>
-              <div className="flex justify-end gap-3 border-t border-[#E5E5E2] pt-4">
-                <button
-                  type="button"
-                  onClick={() => setInviteOpen(false)}
-                  className="min-h-[40px] cursor-pointer border border-[#E5E5E2] bg-white px-4 text-xs font-medium"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="min-h-[40px] cursor-pointer bg-[#141413] px-5 text-xs font-medium text-white hover:bg-[#2C4A3E]"
-                >
-                  {saving ? 'Adding...' : 'Add User'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
