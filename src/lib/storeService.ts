@@ -636,7 +636,9 @@ export async function syncCurrentUserProfile(user: User): Promise<void> {
     const snap = await getDoc(ref);
     if (!snap.exists()) {
       const defaultRole =
-        user.email === ADMIN_EMAIL ? 'administrator' : 'customer';
+        user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase()
+          ? 'administrator'
+          : 'customer';
       await setDoc(ref, {
         id: user.uid,
         email: user.email,

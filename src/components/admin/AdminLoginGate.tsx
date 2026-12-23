@@ -9,11 +9,12 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
 } from 'firebase/auth';
-import {ArrowLeft, ExternalLink, Eye, EyeOff, Lock} from 'lucide-react';
+import {ArrowLeft, Check, Copy, ExternalLink, Eye, EyeOff, Lock} from 'lucide-react';
 import firebaseConfig from '../../../firebase-applet-config.json';
 import {auth, googleProvider} from '../../lib/firebase';
 
 const FIREBASE_AUTH_PROVIDERS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/providers`;
+const FIREBASE_AUTH_SETTINGS_URL = `https://console.firebase.google.com/project/${firebaseConfig.projectId}/authentication/settings`;
 
 interface AdminLoginGateProps {
   brandName: string;
@@ -28,6 +29,8 @@ function friendlyAuthError(err: unknown): string {
   switch (code) {
     case 'auth/operation-not-allowed':
       return 'Email/Password sign-in is not enabled yet in Firebase Console. Enable it under Authentication → Sign-in method → Email/Password, or use Google Sign-In below.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Firebase sign-in yet. Add the domain below to Firebase Console → Authentication → Settings → Authorized domains.';
     case 'auth/invalid-credential':
     case 'auth/wrong-password':
     case 'auth/user-not-found':
@@ -42,6 +45,8 @@ function friendlyAuthError(err: unknown): string {
       return 'Too many attempts. Please wait a moment and try again.';
     case 'auth/popup-closed-by-user':
       return 'Google sign-in popup was closed.';
+    case 'auth/popup-blocked':
+      return 'Your browser blocked the Google sign-in popup. Allow popups for this site and try again.';
     default:
       return err instanceof Error ? err.message : 'Unable to sign in.';
   }
@@ -59,12 +64,42 @@ export function AdminLoginGate({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [providerDisabled, setProviderDisabled] = useState(false);
+  const [unauthorizedDomain, setUnauthorizedDomain] = useState<string | null>(
+    null,
+  );
+  const [copiedDomain, setCopiedDomain] = useState(false);
   const [notice, setNotice] = useState('');
+
+  const handleCopyDomain = async () => {
+    if (!unauthorizedDomain) return;
+    try {
+      await navigator.clipboard.writeText(unauthorizedDomain);
+      setCopiedDomain(true);
+      window.setTimeout(() => setCopiedDomain(false), 2000);
+    } catch {
+      // Clipboard may be unavailable in restricted contexts
+    }
+  };
+
+  const applyAuthError = (err: unknown) => {
+    const code =
+      err && typeof err === 'object' && 'code' in err
+        ? String((err as {code: unknown}).code)
+        : '';
+    if (code === 'auth/operation-not-allowed') {
+      setProviderDisabled(true);
+    }
+    if (code === 'auth/unauthorized-domain') {
+      setUnauthorizedDomain(window.location.hostname);
+    }
+    setError(friendlyAuthError(err));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setProviderDisabled(false);
+    setUnauthorizedDomain(null);
     setNotice('');
     const cleanEmail = email.trim();
     if (!cleanEmail || !cleanEmail.includes('@')) {
@@ -96,14 +131,7 @@ export function AdminLoginGate({
         setNotice('Password reset link sent to your email address.');
       }
     } catch (err) {
-      const code =
-        err && typeof err === 'object' && 'code' in err
-          ? String((err as {code: unknown}).code)
-          : '';
-      if (code === 'auth/operation-not-allowed') {
-        setProviderDisabled(true);
-      }
-      setError(friendlyAuthError(err));
+      applyAuthError(err);
     } finally {
       setBusy(false);
     }
@@ -112,6 +140,7 @@ export function AdminLoginGate({
   const handleGoogleSignIn = async () => {
     setError('');
     setProviderDisabled(false);
+    setUnauthorizedDomain(null);
     setNotice('');
     setBusy(true);
     try {
@@ -121,7 +150,7 @@ export function AdminLoginGate({
       );
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      setError(friendlyAuthError(err));
+      applyAuthError(err);
     } finally {
       setBusy(false);
     }
@@ -157,6 +186,41 @@ export function AdminLoginGate({
                   Open Firebase Sign-in Method Settings
                   <ExternalLink className="h-3 w-3" />
                 </a>
+              )}
+              {unauthorizedDomain && (
+                <div className="space-y-2 pt-1">
+                  <div className="flex items-center justify-between gap-2 border border-red-200 bg-white px-2.5 py-1.5 text-[11px] text-[#141413]">
+                    <span className="min-w-0 truncate font-mono">
+                      {unauthorizedDomain}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopyDomain}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1 font-medium text-[#141413] hover:text-[#2C4A3E]"
+                    >
+                      {copiedDomain ? (
+                        <>
+                          <Check className="h-3 w-3" />
+                          Copied
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          Copy
+                        </>
+                      )}
+                    </button>
+                  </div>
+                  <a
+                    href={FIREBASE_AUTH_SETTINGS_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 font-medium text-[#141413] underline underline-offset-4"
+                  >
+                    Open Firebase Authorized Domains
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                </div>
               )}
             </div>
           )}
@@ -282,6 +346,8 @@ export function AdminLoginGate({
                 onClick={() => {
                   setMode('reset');
                   setError('');
+                  setProviderDisabled(false);
+                  setUnauthorizedDomain(null);
                   setNotice('');
                 }}
                 className="cursor-pointer hover:text-[#141413] hover:underline"
@@ -293,6 +359,8 @@ export function AdminLoginGate({
                 onClick={() => {
                   setMode('register');
                   setError('');
+                  setProviderDisabled(false);
+                  setUnauthorizedDomain(null);
                   setNotice('');
                 }}
                 className="cursor-pointer hover:text-[#141413] hover:underline"
@@ -306,6 +374,8 @@ export function AdminLoginGate({
               onClick={() => {
                 setMode('login');
                 setError('');
+                setProviderDisabled(false);
+                setUnauthorizedDomain(null);
                 setNotice('');
               }}
               className="cursor-pointer hover:text-[#141413] hover:underline"

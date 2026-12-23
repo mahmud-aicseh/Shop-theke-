@@ -98,7 +98,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Discover Shop Theke — curated everyday essentials built for reliability, honest value, and smooth delivery.',
     body: 'Welcome to Shop Theke. We curate dependable products across everyday home, lifestyle, audio, skincare, carry, and utility categories under one clean roof.\n\nOur goal is straightforward: honest descriptions, careful quality checks before dispatch, transparent pricing, and responsive customer support from checkout to doorstep delivery.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'contact-us',
@@ -109,7 +109,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Reach our customer care team for order updates, product questions, or wholesale inquiries.',
     body: 'Need help with an order, sizing, or delivery timing? Our support team is happy to assist.\n\nEmail: Use the support email shown in the footer\nHours: Saturday – Thursday, 10:00 AM – 8:00 PM\n\nFor the fastest response, please include your Order ID in your message.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'company-information',
@@ -120,7 +120,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Official business overview, sourcing standards, and store fulfillment details.',
     body: 'Shop Theke operates as a direct-to-customer online retail store focused on curated multi-niche goods.\n\nEvery order is inspected, packed securely, and dispatched with tracked nationwide courier partners. You can update our official business address, registration numbers, and hotline directly from Pages & Posts in the Admin Panel.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'ghorer-bazar-stories',
@@ -131,7 +131,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Behind-the-scenes sourcing notes, community stories, and everyday product guides.',
     body: 'Explore stories from our sourcing trips, trusted partner workshops, and customer favorites.\n\nPublish new articles, buying guides, and brand updates anytime inside the Admin Panel under Pages & Posts.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'terms-conditions',
@@ -142,7 +142,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Storefront ordering, shipping timelines, return eligibility, and customer responsibilities.',
     body: 'By placing an order on Shop Theke, you agree to provide accurate delivery and contact details so our courier partners can complete shipment without delay.\n\nOrders are confirmed upon verification. Prices, availability, and promotional codes may change prior to checkout completion. Eligible unopened or defective items may be exchanged or returned within 7 days of delivery upon contacting support.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'privacy-policy',
@@ -153,7 +153,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'How customer contact details, order records, and browser preferences are collected and protected.',
     body: 'We collect only the information required to process and deliver your orders—such as your name, email address, phone number, and shipping address.\n\nWe do not sell your personal information to third parties. Local browser storage is used to keep your shopping bag and saved items intact between visits.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'careers',
@@ -164,7 +164,7 @@ export const DEFAULT_POSTS: ContentPost[] = [
     excerpt:
       'Join a growing e-commerce team across operations, marketing, fulfillment, and customer care.',
     body: 'We are always glad to hear from thoughtful people interested in e-commerce operations, product photography, digital marketing, logistics, and customer support.\n\nSend a short introduction and your experience to our support email with the subject line "Careers — [Role]".',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
 ];
 
@@ -178,7 +178,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'Hassle-free returns for damaged, defective, or incorrect items upon delivery.',
     body: 'We stand behind every order you place with Shop Theke. If an item arrives damaged, defective, or different from what you ordered, contact our support team within 7 days of delivery with your Order ID and a brief photo.\n\nWe will coordinate a quick pickup or return option so you can shop with confidence.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'refund-policy',
@@ -189,7 +189,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'Clear refund timelines and supported payout methods for eligible returns and canceled orders.',
     body: 'Once a returned item is inspected and approved—or a prepaid order is canceled prior to dispatch—refunds are initiated within 3–5 business days.\n\nRefunds are processed back to your original payment method or mobile banking account (bKash / Nagad) as confirmed by our support desk.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'exchange-policy',
@@ -200,7 +200,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'Simple size, variant, or replacement exchanges on unused items in original packaging.',
     body: 'Need a different finish, variant, or replacement? Unused items in their original packaging are eligible for exchange within 7 days of delivery.\n\nReach out to customer support with your Order ID and desired replacement so we can reserve stock and arrange courier handoff.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'cancellation-policy',
@@ -211,7 +211,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'How to cancel or update your order before courier dispatch.',
     body: 'You may cancel or modify an order free of charge at any time before it has been handed over to our courier partner.\n\nPlease contact support promptly with your Order ID. Once an order is already shipped, our Happy Return and Exchange policies apply upon delivery.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'pre-order-policy',
@@ -222,7 +222,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'Estimated dispatch windows and reservation details for upcoming restocks and pre-order releases.',
     body: 'Pre-order items allow you to reserve limited-run or restocking products before they arrive in our warehouse.\n\nEstimated dispatch timelines are shared on confirmation. If a supplier delay affects your reservation, we will notify you with the option to wait or receive a full refund.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
   {
     id: 'extra-discount',
@@ -233,7 +233,7 @@ export const CONSUMER_POLICY_POSTS: ContentPost[] = [
     excerpt:
       'Promo codes, seasonal offers, and bundle savings available at checkout.',
     body: 'Apply active promo codes directly inside your Shopping Bag before checkout to unlock percentage or fixed savings.\n\nFollow our store announcements and social links to catch limited-time offers, free shipping thresholds, and exclusive member discounts.',
-    authorEmail: 'mahmud.encode@gmail.com',
+    authorEmail: 'mahmud.sbmc@gmail.com',
   },
 ];
 

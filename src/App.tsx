@@ -106,7 +106,8 @@ export default function App() {
   const [adminCheckDone, setAdminCheckDone] = useState(false);
 
   const isPrimaryAdmin =
-    Boolean(user?.emailVerified) && user?.email === ADMIN_EMAIL;
+    Boolean(user?.emailVerified) &&
+    user?.email?.toLowerCase() === ADMIN_EMAIL.toLowerCase();
 
   useEffect(() => {
     if (!authReady) return;

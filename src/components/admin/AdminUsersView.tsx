@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import firebaseConfig from '../../../firebase-applet-config.json';
-import {createUserAccountWithoutLogout} from '../../lib/firebase';
+import {ADMIN_EMAIL, createUserAccountWithoutLogout} from '../../lib/firebase';
 import {
   deleteUserAccount,
   fetchUsersDirectory,
@@ -212,7 +212,8 @@ export function AdminUsersView({
   };
 
   const handleDeleteUser = async (user: UserAccount) => {
-    if (user.id === currentAdminUid) return;
+    const isPrimary = user.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+    if (user.id === currentAdminUid || isPrimary) return;
     await deleteUserAccount(user.id);
     if (user.role === 'administrator' && !user.id.startsWith('invited-')) {
       await syncAdminRegistry(user.id, user.email, false);
@@ -490,6 +491,9 @@ export function AdminUsersView({
             ) : (
               filtered.map((account) => {
                 const isSelf = account.id === currentAdminUid;
+                const isPrimary =
+                  account.email.toLowerCase() === ADMIN_EMAIL.toLowerCase();
+                const isProtected = isSelf || isPrimary;
                 return (
                   <tr key={account.id} className="hover:bg-[#FAFAFA]">
                     <td className="px-4 py-3">
@@ -500,6 +504,11 @@ export function AdminUsersView({
                             (You)
                           </span>
                         )}
+                        {isPrimary && (
+                          <span className="ml-1 text-xs font-normal text-[#575753]">
+                            · Primary Admin
+                          </span>
+                        )}
                       </p>
                       <p className="text-xs text-[#575753]">{account.email}</p>
                     </td>
@@ -507,7 +516,7 @@ export function AdminUsersView({
                       <select
                         aria-label={`Role for ${account.displayName}`}
                         value={account.role}
-                        disabled={isSelf}
+                        disabled={isProtected}
                         onChange={(e) =>
                           handleRoleChange(account, e.target.value as UserRole)
                         }
@@ -523,7 +532,7 @@ export function AdminUsersView({
                       <select
                         aria-label={`Status for ${account.displayName}`}
                         value={account.status}
-                        disabled={isSelf}
+                        disabled={isProtected}
                         onChange={(e) =>
                           handleStatusChange(
                             account,
@@ -546,7 +555,7 @@ export function AdminUsersView({
                         : 'Pending'}
                     </td>
                     <td className="px-4 py-3 text-right">
-                      {!isSelf && (
+                      {!isProtected && (
                         <button
                           type="button"
                           onClick={() => handleDeleteUser(account)}
