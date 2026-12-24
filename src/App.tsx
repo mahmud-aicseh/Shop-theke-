@@ -59,9 +59,21 @@ function readStorage<T>(key: string, fallback: T): T {
   }
 }
 
+const ADMIN_SLUG = '/wp-admin';
+
+function isAdminPath(pathname: string): boolean {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  return (
+    clean === '/wp-admin' ||
+    clean.startsWith('/wp-admin/') ||
+    clean === '/admin' ||
+    clean.startsWith('/admin/')
+  );
+}
+
 export default function App() {
-  const [viewMode, setViewMode] = useState<'storefront' | 'dashboard'>(
-    'storefront',
+  const [viewMode, setViewMode] = useState<'storefront' | 'dashboard'>(() =>
+    isAdminPath(window.location.pathname) ? 'dashboard' : 'storefront',
   );
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -104,6 +116,43 @@ export default function App() {
 
   const [isRegisteredAdmin, setIsRegisteredAdmin] = useState(false);
   const [adminCheckDone, setAdminCheckDone] = useState(false);
+
+  const navigateTo = useCallback((target: 'storefront' | 'dashboard') => {
+    const nextPath = target === 'dashboard' ? ADMIN_SLUG : '/';
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    setViewMode(target);
+    window.scrollTo({top: 0});
+  }, []);
+
+  useEffect(() => {
+    if (
+      isAdminPath(window.location.pathname) &&
+      window.location.pathname !== ADMIN_SLUG
+    ) {
+      window.history.replaceState({}, '', ADMIN_SLUG);
+    }
+    const handlePopState = () => {
+      setViewMode(
+        isAdminPath(window.location.pathname) ? 'dashboard' : 'storefront',
+      );
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    if (viewMode === 'dashboard') {
+      document.title = user
+        ? `Admin Dashboard — ${design.brandName}`
+        : `Log In — ${design.brandName}`;
+    } else {
+      document.title = generalSettings.tagline
+        ? `${design.brandName} — ${generalSettings.tagline}`
+        : design.brandName;
+    }
+  }, [viewMode, user, design.brandName, generalSettings.tagline]);
 
   const isPrimaryAdmin =
     Boolean(user?.emailVerified) &&
@@ -412,6 +461,8 @@ export default function App() {
         generalSettings={generalSettings}
         plugins={plugins}
         localOrders={orders}
+        savedIds={savedIds}
+        onToggleSave={handleToggleSave}
         onRefreshCatalog={refreshCatalog}
         onRefreshCategories={refreshCategories}
         onRefreshPosts={refreshPosts}
@@ -420,7 +471,7 @@ export default function App() {
         onGeneralSettingsUpdated={(nextSettings) =>
           setGeneralSettings(nextSettings)
         }
-        onExitDashboard={() => setViewMode('storefront')}
+        onExitDashboard={() => navigateTo('storefront')}
       />
     );
   }
@@ -476,12 +527,7 @@ export default function App() {
         isDarkTheme={isDarkTheme}
         headingFont={design.headingFont}
         bagCount={bagCount}
-        savedCount={savedIds.length}
-        savedOnly={savedOnly}
-        onToggleSavedOnly={handleToggleSavedView}
         onOpenBag={() => setIsBagOpen(true)}
-        onOpenOrders={() => setIsOrdersOpen(true)}
-        onOpenDashboard={() => setViewMode('dashboard')}
         onSelectCatalog={() => setSavedOnly(false)}
       />
 
@@ -495,7 +541,7 @@ export default function App() {
           </p>
           <button
             type="button"
-            onClick={() => setViewMode('dashboard')}
+            onClick={() => navigateTo('dashboard')}
             style={{backgroundColor: design.accentColor}}
             className="mt-8 min-h-[42px] cursor-pointer px-6 py-2.5 text-xs font-medium text-white"
           >
@@ -688,13 +734,6 @@ export default function App() {
                     {savedIds.length > 0
                       ? `Saved (${savedIds.length})`
                       : 'Saved'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('dashboard')}
-                    className="cursor-pointer font-medium underline underline-offset-4 md:hidden"
-                  >
-                    Dashboard
                   </button>
                   <span>
                     {filteredProducts.length}{' '}
@@ -933,15 +972,6 @@ export default function App() {
                     className="cursor-pointer transition-colors hover:text-current"
                   >
                     Order Archive ({orders.length})
-                  </button>
-                </li>
-                <li>
-                  <button
-                    type="button"
-                    onClick={() => setViewMode('dashboard')}
-                    className="cursor-pointer font-medium transition-colors hover:text-current"
-                  >
-                    Admin Panel
                   </button>
                 </li>
               </ul>

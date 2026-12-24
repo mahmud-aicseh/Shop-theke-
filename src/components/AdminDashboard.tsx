@@ -6,6 +6,7 @@ import {
   Edit3,
   FileText,
   FolderTree,
+  Heart,
   Image as ImageIcon,
   LayoutGrid,
   Package,
@@ -67,6 +68,7 @@ type DashboardTab =
   | 'products'
   | 'categories'
   | 'orders'
+  | 'saved'
   | 'coupons'
   | 'media'
   | 'pages'
@@ -88,6 +90,8 @@ interface AdminDashboardProps {
   generalSettings: GeneralSettings;
   plugins: PluginConfig[];
   localOrders: OrderRecord[];
+  savedIds: string[];
+  onToggleSave: (productId: string) => void;
   onRefreshCatalog: () => Promise<void>;
   onRefreshCategories: () => Promise<void>;
   onRefreshPosts: () => Promise<void>;
@@ -126,6 +130,7 @@ const SIDEBAR_GROUPS: {
       {id: 'products', label: 'Products', icon: Package},
       {id: 'categories', label: 'Categories', icon: FolderTree},
       {id: 'orders', label: 'Orders', icon: ShoppingBag},
+      {id: 'saved', label: 'Saved', icon: Heart},
       {id: 'coupons', label: 'Coupons', icon: Tag},
     ],
   },
@@ -160,6 +165,8 @@ export function AdminDashboard({
   generalSettings,
   plugins,
   localOrders,
+  savedIds,
+  onToggleSave,
   onRefreshCatalog,
   onRefreshCategories,
   onRefreshPosts,
@@ -291,6 +298,10 @@ export function AdminDashboard({
   const lowStockProducts = useMemo(
     () => products.filter((p) => p.stockCount <= 6),
     [products],
+  );
+  const savedProducts = useMemo(
+    () => products.filter((p) => savedIds.includes(p.id)),
+    [products, savedIds],
   );
   const totalRevenue = useMemo(
     () => combinedOrders.reduce((sum, o) => sum + o.total, 0),
@@ -875,6 +886,30 @@ export function AdminDashboard({
                       <div className="grid grid-cols-2 gap-3">
                         <button
                           type="button"
+                          onClick={() => setActiveTab('orders')}
+                          className="cursor-pointer border border-[#E5E5E2] bg-white p-4 text-left transition-colors hover:border-[#141413]"
+                        >
+                          <p className="text-xs font-semibold text-[#141413]">
+                            Orders ({combinedOrders.length})
+                          </p>
+                          <p className="mt-1 text-xs text-[#575753]">
+                            Track orders & update status
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab('saved')}
+                          className="cursor-pointer border border-[#E5E5E2] bg-white p-4 text-left transition-colors hover:border-[#141413]"
+                        >
+                          <p className="text-xs font-semibold text-[#141413]">
+                            Saved ({savedProducts.length})
+                          </p>
+                          <p className="mt-1 text-xs text-[#575753]">
+                            Review saved wishlist items
+                          </p>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => setActiveTab('users')}
                           className="cursor-pointer border border-[#E5E5E2] bg-white p-4 text-left transition-colors hover:border-[#141413]"
                         >
@@ -1253,6 +1288,116 @@ export function AdminDashboard({
                               </tr>
                             );
                           })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* 4b. SAVED / WISHLIST */}
+              {activeTab === 'saved' && (
+                <div className="space-y-6">
+                  <div className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <h1 className="font-display text-3xl font-semibold text-[#141413]">
+                        Saved
+                      </h1>
+                      <p className="mt-1 text-sm text-[#575753]">
+                        Wishlist products saved on this browser across all
+                        storefront categories.
+                      </p>
+                    </div>
+                    <span className="border border-[#E5E5E2] bg-white px-3.5 py-2 text-xs font-medium text-[#141413] tabular-nums">
+                      {savedProducts.length}{' '}
+                      {savedProducts.length === 1 ? 'item' : 'items'}
+                    </span>
+                  </div>
+
+                  <div className="overflow-x-auto border border-[#E5E5E2] bg-white">
+                    <table className="w-full border-collapse text-left text-sm">
+                      <thead>
+                        <tr className="border-b border-[#E5E5E2] bg-[#FAFAFA] text-xs font-medium text-[#575753]">
+                          <th className="px-4 py-3">Object</th>
+                          <th className="px-4 py-3">Category</th>
+                          <th className="px-4 py-3 text-right">Stock</th>
+                          <th className="px-4 py-3 text-right">Price</th>
+                          <th className="px-4 py-3 text-right">Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-[#F0F0EC]">
+                        {savedProducts.length === 0 ? (
+                          <tr>
+                            <td
+                              colSpan={5}
+                              className="px-4 py-12 text-center text-sm text-[#575753]"
+                            >
+                              No saved items yet. Select the heart icon on any
+                              storefront product to add it here.
+                            </td>
+                          </tr>
+                        ) : (
+                          savedProducts.map((product) => (
+                            <tr key={product.id} className="hover:bg-[#FAFAFA]">
+                              <td className="px-4 py-3">
+                                <div className="flex items-center gap-3">
+                                  <div className="w-12 shrink-0 border border-[#E5E5E2]">
+                                    <ProductVisual
+                                      name={product.name}
+                                      image={product.image}
+                                      illustrationId={product.illustrationId}
+                                    />
+                                  </div>
+                                  <div className="min-w-0">
+                                    <p className="truncate font-medium text-[#141413]">
+                                      {product.name}
+                                    </p>
+                                    <p className="text-xs text-[#575753]">
+                                      {product.material}
+                                    </p>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-4 py-3 text-xs text-[#575753] whitespace-nowrap">
+                                {product.nicheLabel}
+                              </td>
+                              <td className="px-4 py-3 text-right text-xs font-medium text-[#141413] tabular-nums">
+                                {product.stockCount}
+                              </td>
+                              <td className="px-4 py-3 text-right font-medium text-[#141413] tabular-nums">
+                                {generalSettings.currencySymbol}
+                                {product.price}
+                              </td>
+                              <td className="px-4 py-3 text-right whitespace-nowrap">
+                                <div className="inline-flex items-center gap-1">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setEditingProduct(product);
+                                      setEditorOpen(true);
+                                    }}
+                                    aria-label={`Edit ${product.name}`}
+                                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-[#E5E5E2] bg-white text-[#141413] hover:border-[#141413]"
+                                  >
+                                    <Edit3 className="h-3.5 w-3.5" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      onToggleSave(product.id);
+                                      showFlash(
+                                        `${product.name} removed from Saved.`,
+                                      );
+                                    }}
+                                    aria-label={`Remove ${product.name} from saved`}
+                                    className="inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-[#E5E5E2] bg-white text-[#575753] hover:border-red-700 hover:text-red-700"
+                                  >
+                                    <Trash2 className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))
                         )}
                       </tbody>
                     </table>

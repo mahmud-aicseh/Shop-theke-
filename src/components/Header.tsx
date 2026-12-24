@@ -6,12 +6,7 @@ interface HeaderProps {
   isDarkTheme: boolean;
   headingFont: HeadingFont;
   bagCount: number;
-  savedCount: number;
-  savedOnly: boolean;
-  onToggleSavedOnly: () => void;
   onOpenBag: () => void;
-  onOpenOrders: () => void;
-  onOpenDashboard: () => void;
   onSelectCatalog: () => void;
 }
 
@@ -21,12 +16,7 @@ export function Header({
   isDarkTheme,
   headingFont,
   bagCount,
-  savedCount,
-  savedOnly,
-  onToggleSavedOnly,
   onOpenBag,
-  onOpenOrders,
-  onOpenDashboard,
   onSelectCatalog,
 }: HeaderProps) {
   const headerSurface = isDarkTheme
@@ -51,7 +41,7 @@ export function Header({
           {brandName}
         </a>
 
-        {/* Zone 2: 5 concise single-line text links */}
+        {/* Zone 2: 2 concise single-line text links */}
         <nav
           aria-label="Primary"
           className="hidden md:flex items-center gap-7 text-sm font-medium"
@@ -69,31 +59,6 @@ export function Header({
           >
             Philosophy
           </a>
-          <button
-            type="button"
-            onClick={onToggleSavedOnly}
-            className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors hover:underline hover:underline-offset-4 ${
-              savedOnly
-                ? 'underline underline-offset-4'
-                : navMuted
-            }`}
-          >
-            {savedCount > 0 ? `Saved (${savedCount})` : 'Saved'}
-          </button>
-          <button
-            type="button"
-            onClick={onOpenOrders}
-            className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors hover:underline hover:underline-offset-4 ${navMuted}`}
-          >
-            Orders
-          </button>
-          <button
-            type="button"
-            onClick={onOpenDashboard}
-            className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors hover:underline hover:underline-offset-4 ${navMuted}`}
-          >
-            Dashboard
-          </button>
         </nav>
 
         {/* Zone 3: 1 primary action */}
