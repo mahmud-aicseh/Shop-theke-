@@ -167,6 +167,7 @@ export function ProductEditorModal({
       setError(err instanceof Error ? err.message : 'Image upload failed.');
     } finally {
       setUploading(false);
+      e.target.value = '';
     }
   };
 

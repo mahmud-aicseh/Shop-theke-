@@ -37,7 +37,14 @@ import {
   StoreDesign,
   UserAccount,
 } from '../types';
-import {ADMIN_EMAIL, db, handleFirestoreError, OperationType} from './firebase';
+import {getDownloadURL, ref, uploadBytes} from 'firebase/storage';
+import {
+  ADMIN_EMAIL,
+  db,
+  handleFirestoreError,
+  OperationType,
+  storage,
+} from './firebase';
 
 function tsToIso(val: unknown): string {
   if (val instanceof Timestamp) return val.toDate().toISOString();
@@ -45,7 +52,50 @@ function tsToIso(val: unknown): string {
   return new Date().toISOString();
 }
 
+const ALLOWED_IMAGE_TYPES = new Set([
+  'image/jpeg',
+  'image/jpg',
+  'image/png',
+  'image/webp',
+]);
+
+const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
+
+function extFromMime(mime: string): string {
+  switch (mime) {
+    case 'image/png':
+      return 'png';
+    case 'image/webp':
+      return 'webp';
+    default:
+      return 'jpg';
+  }
+}
+
+async function uploadToFirebaseStorage(file: File): Promise<string> {
+  const ext = extFromMime(file.type);
+  const rand = Math.random().toString(36).slice(2, 8);
+  const storageRef = ref(storage, `uploads/asset_${Date.now()}_${rand}.${ext}`);
+  await uploadBytes(storageRef, file, {
+    contentType: file.type || 'image/jpeg',
+  });
+  const url = await getDownloadURL(storageRef);
+  if (url.length > 600) {
+    throw new Error('Uploaded image URL is too long. Please use a shorter image URL.');
+  }
+  return url;
+}
+
 export async function uploadImageFile(file: File): Promise<string> {
+  if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+    throw new Error(
+      'Invalid image format. Please upload a PNG, JPG, or WEBP file.',
+    );
+  }
+  if (file.size === 0 || file.size > MAX_UPLOAD_BYTES) {
+    throw new Error('Image size must be under 5 MB.');
+  }
+
   const dataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
@@ -59,17 +109,56 @@ export async function uploadImageFile(file: File): Promise<string> {
     reader.readAsDataURL(file);
   });
 
-  const response = await fetch('/api/upload', {
-    method: 'POST',
-    headers: {'Content-Type': 'application/json'},
-    body: JSON.stringify({dataUrl}),
-  });
+  // Try local/Express /api/upload first; fall back to Firebase Storage on static hosts (e.g. Vercel)
+  let serverErrorMessage = '';
+  try {
+    const response = await fetch('/api/upload', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({dataUrl}),
+    });
 
-  const payload = (await response.json()) as {url?: string; error?: string};
-  if (!response.ok || !payload.url) {
-    throw new Error(payload.error || 'Image upload failed.');
+    const contentType = response.headers.get('content-type') || '';
+    const rawText = await response.text();
+    let payload: {url?: string; error?: string} | null = null;
+    if (contentType.includes('application/json') && rawText.trim()) {
+      try {
+        payload = JSON.parse(rawText) as {url?: string; error?: string};
+      } catch {
+        payload = null;
+      }
+    }
+
+    if (response.ok && payload?.url) {
+      return payload.url;
+    }
+
+    if (payload?.error) {
+      serverErrorMessage = payload.error;
+      // Explicit validation errors from our API should surface immediately
+      if (response.status === 400) {
+        throw new Error(payload.error);
+      }
+    }
+  } catch (err) {
+    if (
+      err instanceof Error &&
+      serverErrorMessage &&
+      err.message === serverErrorMessage
+    ) {
+      throw err;
+    }
+    // Otherwise fall through to Firebase Storage fallback
   }
-  return payload.url;
+
+  try {
+    return await uploadToFirebaseStorage(file);
+  } catch {
+    throw new Error(
+      serverErrorMessage ||
+        'Image upload is unavailable on this host. Enable Firebase Storage in Firebase Console or paste an image URL below.',
+    );
+  }
 }
 
 // ---------------- PRODUCTS ----------------
