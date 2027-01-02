@@ -65,6 +65,8 @@ export const PLUGIN_DIRECTORY: PluginConfig[] = [
     isCustom: false,
     settings: {
       containerId: '',
+      serverUrl: '',
+      dataLayerName: 'dataLayer',
     },
   },
   {
@@ -275,6 +277,20 @@ export const PLUGIN_SETTINGS_FIELDS: Record<string, PluginFieldDef[]> = {
       placeholder: 'GTM-XXXXXXX',
       type: 'text',
       helpText: 'Found in the top bar of Google Tag Manager (starts with GTM-).',
+    },
+    {
+      key: 'serverUrl',
+      label: 'Custom Server-Side GTM URL (Optional)',
+      placeholder: 'https://www.googletagmanager.com',
+      type: 'url',
+      helpText: 'Leave blank for default Google Tag Manager, or enter your sGTM HTTPS domain.',
+    },
+    {
+      key: 'dataLayerName',
+      label: 'Data Layer Variable Name (Optional)',
+      placeholder: 'dataLayer',
+      type: 'text',
+      helpText: 'Default is dataLayer. Change only if your container uses a custom name.',
     },
   ],
   'tiktok-pixel': [

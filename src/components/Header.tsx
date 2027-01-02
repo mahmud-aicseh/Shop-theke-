@@ -7,6 +7,7 @@ interface HeaderProps {
   headingFont: HeadingFont;
   bagCount: number;
   onOpenBag: () => void;
+  onOpenDashboard: () => void;
   onSelectCatalog: () => void;
 }
 
@@ -17,8 +18,16 @@ export function Header({
   headingFont,
   bagCount,
   onOpenBag,
+  onOpenDashboard,
   onSelectCatalog,
 }: HeaderProps) {
+  const showDevDashboardButton =
+    import.meta.env.DEV ||
+    (typeof window !== 'undefined' &&
+      (window.location.hostname.startsWith('ais-dev-') ||
+        window.location.hostname === 'localhost' ||
+        window.location.hostname === '127.0.0.1'));
+
   const headerSurface = isDarkTheme
     ? 'border-[#2B2D30] bg-[#141516]/95 text-[#F5F5F3]'
     : 'border-[#E5E5E2] bg-[#FAFAFA]/95 text-[#141413]';
@@ -41,7 +50,7 @@ export function Header({
           {brandName}
         </a>
 
-        {/* Zone 2: 2 concise single-line text links */}
+        {/* Zone 2: Concise single-line text links */}
         <nav
           aria-label="Primary"
           className="hidden md:flex items-center gap-7 text-sm font-medium"
@@ -59,10 +68,28 @@ export function Header({
           >
             Philosophy
           </a>
+          {showDevDashboardButton && (
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className={`whitespace-nowrap shrink-0 cursor-pointer transition-colors hover:underline hover:underline-offset-4 ${navMuted}`}
+            >
+              Dashboard
+            </button>
+          )}
         </nav>
 
         {/* Zone 3: 1 primary action */}
         <div className="flex items-center gap-3 shrink-0">
+          {showDevDashboardButton && (
+            <button
+              type="button"
+              onClick={onOpenDashboard}
+              className={`whitespace-nowrap shrink-0 cursor-pointer text-xs font-medium transition-colors hover:underline hover:underline-offset-4 md:hidden ${navMuted}`}
+            >
+              Dashboard
+            </button>
+          )}
           <button
             type="button"
             onClick={onOpenBag}

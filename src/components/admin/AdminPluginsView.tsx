@@ -1,6 +1,8 @@
 import {useMemo, useState} from 'react';
 import {
   Check,
+  Code2,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
@@ -110,6 +112,14 @@ export function AdminPluginsView({
   const [loadingSecret, setLoadingSecret] = useState(false);
   const [configError, setConfigError] = useState('');
 
+  // GTM manual code paste/extractor state
+  const [gtmHeadPaste, setGtmHeadPaste] = useState('');
+  const [gtmBodyPaste, setGtmBodyPaste] = useState('');
+  const [gtmPasteNotice, setGtmPasteNotice] = useState('');
+  const [copiedGtmPart, setCopiedGtmPart] = useState<'head' | 'body' | null>(
+    null,
+  );
+
   // Custom plugin modal state
   const [customOpen, setCustomOpen] = useState(false);
   const [customName, setCustomName] = useState('');
@@ -189,6 +199,10 @@ export function AdminPluginsView({
     setDraftTestEventCode('');
     setShowToken(false);
     setConfigError('');
+    setGtmHeadPaste('');
+    setGtmBodyPaste('');
+    setGtmPasteNotice('');
+    setCopiedGtmPart(null);
 
     if (CAPI_PLUGIN_IDS.has(plugin.id)) {
       setLoadingSecret(true);
@@ -328,6 +342,25 @@ export function AdminPluginsView({
       return;
     }
 
+    if (configuring.id === 'google-tag-manager') {
+      if (cleaned.containerId) {
+        cleaned.containerId = cleaned.containerId.toUpperCase();
+      }
+      if (
+        cleaned.dataLayerName &&
+        !/^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/.test(cleaned.dataLayerName)
+      ) {
+        setConfigError(
+          'Data Layer name must be a valid JavaScript identifier (e.g. dataLayer).',
+        );
+        return;
+      }
+      if (cleaned.serverUrl && !cleaned.serverUrl.startsWith('https://')) {
+        setConfigError('Custom GTM server URL must start with https://');
+        return;
+      }
+    }
+
     if (
       configuring.id === 'tiktok-pixel' &&
       cleaned.pixelId &&
@@ -457,6 +490,67 @@ export function AdminPluginsView({
   const activeFields = configuring
     ? (PLUGIN_SETTINGS_FIELDS[configuring.id] ?? DEFAULT_CUSTOM_PLUGIN_FIELDS)
     : [];
+
+  const applyGtmFromSnippet = (raw: string, source: 'head' | 'body') => {
+    if (source === 'head') {
+      setGtmHeadPaste(raw);
+    } else {
+      setGtmBodyPaste(raw);
+    }
+    const idMatch = raw.match(/\b(GTM-[A-Z0-9]{4,12})\b/i);
+    const urlMatch = raw.match(
+      /https:\/\/([a-z0-9.-]+)\/(?:gtm\.js|ns\.html)/i,
+    );
+    if (!idMatch && !urlMatch) {
+      setGtmPasteNotice('');
+      return;
+    }
+    setDraftSettings((prev) => {
+      const next = {...prev};
+      if (idMatch) next.containerId = idMatch[1].toUpperCase();
+      if (urlMatch && urlMatch[1].toLowerCase() !== 'www.googletagmanager.com') {
+        next.serverUrl = `https://${urlMatch[1]}`;
+      }
+      return next;
+    });
+    const parts: string[] = [];
+    if (idMatch) parts.push(`Detected ${idMatch[1].toUpperCase()}`);
+    if (urlMatch && urlMatch[1].toLowerCase() !== 'www.googletagmanager.com') {
+      parts.push(`server ${urlMatch[1]}`);
+    }
+    setGtmPasteNotice(`${parts.join(' · ')} from pasted ${source} code.`);
+  };
+
+  const gtmIdClean = (draftSettings.containerId ?? '').trim().toUpperCase();
+  const gtmHostClean = (draftSettings.serverUrl ?? '')
+    .trim()
+    .replace(/\/+$/, '');
+  const gtmBaseUrl =
+    gtmHostClean && gtmHostClean.startsWith('https://')
+      ? gtmHostClean
+      : 'https://www.googletagmanager.com';
+  const gtmLayerName = (draftSettings.dataLayerName ?? '').trim() || 'dataLayer';
+  const hasValidGtmId = /^GTM-[A-Z0-9]{4,12}$/.test(gtmIdClean);
+
+  const generatedGtmHead = hasValidGtmId
+    ? `<!-- Google Tag Manager -->\n<script>(function(w,d,s,l,i){w[l]=w[l]||[];w[l].push({'gtm.start':\nnew Date().getTime(),event:'gtm.js'});var f=d.getElementsByTagName(s)[0],\nj=d.createElement(s),dl=l!='dataLayer'?'&l='+l:'';j.async=true;j.src=\n'${gtmBaseUrl}/gtm.js?id='+i+dl;f.parentNode.insertBefore(j,f);\n})(window,document,'script','${gtmLayerName}','${gtmIdClean}');</script>\n<!-- End Google Tag Manager -->`
+    : '';
+
+  const generatedGtmBody = hasValidGtmId
+    ? `<!-- Google Tag Manager (noscript) -->\n<noscript><iframe src="${gtmBaseUrl}/ns.html?id=${gtmIdClean}"\nheight="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>\n<!-- End Google Tag Manager (noscript) -->`
+    : '';
+
+  const handleCopyGtmSnippet = async (part: 'head' | 'body') => {
+    const text = part === 'head' ? generatedGtmHead : generatedGtmBody;
+    if (!text) return;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedGtmPart(part);
+      window.setTimeout(() => setCopiedGtmPart(null), 1800);
+    } catch {
+      // Clipboard unavailable
+    }
+  };
 
   return (
     <div className="space-y-6">
@@ -988,6 +1082,118 @@ export function AdminPluginsView({
                   )}
                 </div>
               ))}
+
+              {configuring.id === 'google-tag-manager' && (
+                <div className="space-y-4 border-t border-[#E5E5E2] pt-4">
+                  <div className="flex items-center gap-1.5 text-xs font-semibold text-[#141413]">
+                    <Code2 className="h-3.5 w-3.5 text-[#2C4A3E]" />
+                    <span>Manual GTM Code (Head & Body)</span>
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-[#575753]">
+                    Paste the official Google Tag Manager snippet from your GTM
+                    account below. Your Container ID and optional server URL are
+                    extracted automatically and loaded safely without raw script
+                    injection.
+                  </p>
+
+                  {gtmPasteNotice && (
+                    <p className="border-l-2 border-[#2C4A3E] bg-[#F4F8F6] px-3 py-2 text-[11px] font-medium text-[#2C4A3E]">
+                      {gtmPasteNotice}
+                    </p>
+                  )}
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-[#141413]">
+                        Head Code (<code>&lt;head&gt;</code>)
+                      </label>
+                      {hasValidGtmId && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyGtmSnippet('head')}
+                          className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[#2C4A3E] hover:underline"
+                        >
+                          {copiedGtmPart === 'head' ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy active code
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      rows={5}
+                      value={gtmHeadPaste}
+                      onChange={(e) =>
+                        applyGtmFromSnippet(e.target.value, 'head')
+                      }
+                      placeholder={
+                        generatedGtmHead ||
+                        "<!-- Google Tag Manager -->\nPaste your <head> snippet containing GTM-XXXXXXX here..."
+                      }
+                      className="mt-1 w-full border border-[#E5E5E2] bg-[#FAFAFA] px-3 py-2 font-mono text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="text-xs font-medium text-[#141413]">
+                        Body Code (<code>&lt;body&gt;</code> noscript)
+                      </label>
+                      {hasValidGtmId && (
+                        <button
+                          type="button"
+                          onClick={() => handleCopyGtmSnippet('body')}
+                          className="inline-flex cursor-pointer items-center gap-1 text-[11px] font-medium text-[#2C4A3E] hover:underline"
+                        >
+                          {copiedGtmPart === 'body' ? (
+                            <>
+                              <Check className="h-3 w-3" />
+                              Copied
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="h-3 w-3" />
+                              Copy active code
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                    <textarea
+                      rows={4}
+                      value={gtmBodyPaste}
+                      onChange={(e) =>
+                        applyGtmFromSnippet(e.target.value, 'body')
+                      }
+                      placeholder={
+                        generatedGtmBody ||
+                        '<!-- Google Tag Manager (noscript) -->\nPaste your <body> <noscript> snippet here...'
+                      }
+                      className="mt-1 w-full border border-[#E5E5E2] bg-[#FAFAFA] px-3 py-2 font-mono text-[11px] leading-relaxed text-[#141413] focus:border-[#141413] focus:bg-white focus:outline-none"
+                    />
+                  </div>
+
+                  {hasValidGtmId && (
+                    <div className="border border-[#E5E5E2] bg-[#FAFAFA] p-3 text-[11px] text-[#575753]">
+                      <p className="font-medium text-[#141413]">
+                        Active Storefront Output ({gtmIdClean})
+                      </p>
+                      <p className="mt-0.5">
+                        Source: <span className="font-mono">{gtmBaseUrl}</span>{' '}
+                        · Layer:{' '}
+                        <span className="font-mono">{gtmLayerName}</span>
+                      </p>
+                    </div>
+                  )}
+                </div>
+              )}
 
               {CAPI_PLUGIN_IDS.has(configuring.id) && (
                 <div className="space-y-3 border-t border-[#E5E5E2] pt-4">

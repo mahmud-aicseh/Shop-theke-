@@ -528,6 +528,7 @@ export default function App() {
         headingFont={design.headingFont}
         bagCount={bagCount}
         onOpenBag={() => setIsBagOpen(true)}
+        onOpenDashboard={() => navigateTo('dashboard')}
         onSelectCatalog={() => setSavedOnly(false)}
       />
 

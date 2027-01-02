@@ -61,30 +61,58 @@ export function useHeadPlugins(
     document.head.appendChild(meta);
   }, [plugins]);
 
-  // Safe Google Tag Manager loader (strictly validates GTM container ID)
+  // Safe Google Tag Manager loader (strictly validates GTM container ID, optional HTTPS sGTM URL, and dataLayer name)
   useEffect(() => {
     const gtm = plugins.find(
       (p) => p.id === 'google-tag-manager' && p.active,
     );
     const id = gtm?.settings.containerId?.trim().toUpperCase() ?? '';
+    const rawServer = (gtm?.settings.serverUrl ?? '').trim().replace(/\/+$/, '');
+    const baseUrl =
+      rawServer && rawServer.startsWith('https://') && isSafeHttpUrl(rawServer)
+        ? rawServer
+        : 'https://www.googletagmanager.com';
+    const rawLayer = (gtm?.settings.dataLayerName ?? '').trim();
+    const layerName = /^[A-Za-z_$][A-Za-z0-9_$]{0,39}$/.test(rawLayer)
+      ? rawLayer
+      : 'dataLayer';
+
     const existing = document.getElementById('plugin-gtm-script');
+    const existingNoscript = document.getElementById('plugin-gtm-noscript');
     if (!id || !/^GTM-[A-Z0-9]{4,12}$/.test(id)) {
       if (existing) existing.remove();
+      if (existingNoscript) existingNoscript.remove();
       return;
     }
-    if (existing?.getAttribute('data-gtm-id') === id) return;
+
+    const signature = `${id}|${baseUrl}|${layerName}`;
+    if (existing?.getAttribute('data-gtm-sig') === signature) return;
     if (existing) existing.remove();
+    if (existingNoscript) existingNoscript.remove();
 
-    const win = window as unknown as {dataLayer?: Record<string, unknown>[]};
-    win.dataLayer = win.dataLayer || [];
-    win.dataLayer.push({'gtm.start': Date.now(), event: 'gtm.js'});
+    const win = window as unknown as Record<string, Record<string, unknown>[]>;
+    win[layerName] = win[layerName] || [];
+    win[layerName].push({'gtm.start': Date.now(), event: 'gtm.js'});
 
+    const layerQuery =
+      layerName !== 'dataLayer' ? `&l=${encodeURIComponent(layerName)}` : '';
     const script = document.createElement('script');
     script.id = 'plugin-gtm-script';
     script.async = true;
-    script.setAttribute('data-gtm-id', id);
-    script.src = `https://www.googletagmanager.com/gtm.js?id=${encodeURIComponent(id)}`;
+    script.setAttribute('data-gtm-sig', signature);
+    script.src = `${baseUrl}/gtm.js?id=${encodeURIComponent(id)}${layerQuery}`;
     document.head.appendChild(script);
+
+    const noscript = document.createElement('noscript');
+    noscript.id = 'plugin-gtm-noscript';
+    const iframe = document.createElement('iframe');
+    iframe.src = `${baseUrl}/ns.html?id=${encodeURIComponent(id)}`;
+    iframe.height = '0';
+    iframe.width = '0';
+    iframe.style.display = 'none';
+    iframe.style.visibility = 'hidden';
+    noscript.appendChild(iframe);
+    document.body.insertBefore(noscript, document.body.firstChild);
   }, [plugins]);
 
   // Safe TikTok Pixel loader (strictly validates alphanumeric pixel ID)
